@@ -75,13 +75,29 @@ Status: untested. This is a design decision only.
   - A series diode or a P-MOSFET on the 3 AAA pack for reverse-polarity
     protection.
 
+## Decided: one switch per pack
+
+Status: untested. This is a design decision only.
+
+- Two simple single-pole switches: one for the 3 AAA node pack and one for the
+  4 AAA servo pack.
+- Each switch goes in the positive line of its own pack only.
+- The grounds stay permanently joined (USB, 3 AAA pack and servo pack). A
+  switch must never be put in a ground line.
+- With this, the packs can be switched independently, for example servos off
+  while the nodes stay on.
+- Battery holders: one 3 AAA holder and one 4 AAA holder, with clear polarity
+  marking (see "Decided: simple protection for the first build"). No specific
+  parts chosen yet.
+- Consequence: with the servo pack off, the servo signal pin still receives PWM
+  from the node. Open point: verify that a servo node is prepared for this.
+- Switch order: power the nodes before the servos.
+
 ## Open points
 
 - Confirm voltage levels against the datasheets before building:
   - The dispatcher's input-high threshold at 5 V versus the node-side high
     level of 3.6 to 4.5 V.
   - The ATtiny85 pin voltage limit: no pin above VCC + 0.5 V.
-- Battery holders and the power switch (one switch or two, and how the common
-  ground is handled).
 - Servo current budget: find the stall current of the chosen servos and check
   that 4 AAA cells can deliver it.
