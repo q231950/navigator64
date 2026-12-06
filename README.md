@@ -38,8 +38,9 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 - The firmware reads its address from EEPROM at startup.
 - If the EEPROM is blank (0xFF) or invalid, the node stays silent on the bus until it is programmed.
 
-## Node tasks (to be defined)
-- For now: move a servo (timer PWM pin) or light an LED.
+## Node tasks (decided for now)
+- Three node types: servo, joystick, LED.
+- Servo: moves a servo (timer PWM pin). Joystick: reads X and Y. LED: lights an LED.
 - Each node's task is chosen per unit, address per unit.
 
 ## Open questions
@@ -49,6 +50,6 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 - Final purpose of the project.
 
 ## Notes
-- No ATtiny168 exists; ATmega168 was the intended dispatcher.
+- ATmega168 was the intended dispatcher.
 - Nothing here is tested; needs real hardware.
 - Existing repo avr-attiny85-rust is the natural base for node firmware.
