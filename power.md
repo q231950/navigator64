@@ -61,13 +61,26 @@ Status: untested. This is a design decision only.
 - Because the dispatcher is no longer on the pack, the earlier question of
   keeping USB and the pack apart for the dispatcher no longer applies.
 
+## Decided: simple protection for the first build
+
+Status: untested. This is a design decision only.
+
+- No fuse and no reverse-polarity diode or MOSFET on either pack for now.
+  This keeps the first build simple.
+- Instead, rely on battery holders with clear polarity marking and careful
+  insertion of the cells.
+- To be revisited after the first build. The options discussed were:
+  - A resettable fuse on the 4 AAA servo pack, because it can deliver the
+    largest short-circuit current.
+  - A series diode or a P-MOSFET on the 3 AAA pack for reverse-polarity
+    protection.
+
 ## Open points
 
 - Confirm voltage levels against the datasheets before building:
   - The dispatcher's input-high threshold at 5 V versus the node-side high
     level of 3.6 to 4.5 V.
   - The ATtiny85 pin voltage limit: no pin above VCC + 0.5 V.
-- Reverse-polarity protection and fuse protection for both packs.
 - Battery holders and the power switch (one switch or two, and how the common
   ground is handled).
 - Servo current budget: find the stall current of the chosen servos and check
