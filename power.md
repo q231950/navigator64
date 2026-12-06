@@ -5,17 +5,18 @@ built, measured or tested.
 
 ## Decision
 
-- Microcontrollers: the dispatcher (ATmega168) and all nodes (ATtiny85 servo,
-  joystick and LED nodes), including the joystick itself, run from one pack of
-  3 AAA cells.
+- Nodes: all nodes (ATtiny85 servo, joystick and LED nodes), including the
+  joystick itself, run from one pack of 3 AAA cells.
   - About 4.5 V with fresh alkaline cells.
   - About 3.6 V with NiMH cells.
 - Servos: a separate pack of 4 AAA cells.
   - About 6 V with fresh alkaline cells.
   - About 4.8 V with NiMH cells, which is within the usual 4.8 to 6 V servo
     range.
-- Ground: the two packs share a common ground. Only the grounds are joined;
-  the positive rails stay separate.
+- Dispatcher: the dispatcher (ATmega168) is powered from USB (5 V), not from
+  the 3 AAA pack. See "Decided: dispatcher on USB" below.
+- Ground: USB, the 3 AAA pack and the servo pack share a common ground. Only
+  the grounds are joined; the positive rails stay separate.
 
 ## Reasoning
 
@@ -46,12 +47,26 @@ The schematics in `schematics/` currently assume 5 V. They still need to be
 reviewed against this battery setup (supply voltages, I2C pull-ups, servo
 supply, joystick reference, and the LED node).
 
+## Decided: dispatcher on USB
+
+Status: untested. This is a design decision only.
+
+- The dispatcher runs at 5 V from USB. It matches the logic level of the
+  USB-serial chip, so no level shifting is needed on the serial lines.
+- The nodes still run from the 3 AAA pack (3.6 to 4.5 V).
+- I2C pull-ups go to the pack voltage (the node supply), not to 5 V. The I2C
+  lines are open drain and are only pulled low, so the pull-ups alone set the
+  high level.
+- The grounds of USB, the 3 AAA pack and the servo pack must be joined.
+- Because the dispatcher is no longer on the pack, the earlier question of
+  keeping USB and the pack apart for the dispatcher no longer applies.
+
 ## Open points
 
-- Dispatcher supply: is it powered from the 3 AAA pack or from USB? If USB is
-  connected at the same time as the pack, how are the two sources kept apart?
-  Level matching with the USB-serial chip is also open (the chip's logic level
-  versus the dispatcher's 3.6 to 4.5 V).
+- Confirm voltage levels against the datasheets before building:
+  - The dispatcher's input-high threshold at 5 V versus the node-side high
+    level of 3.6 to 4.5 V.
+  - The ATtiny85 pin voltage limit: no pin above VCC + 0.5 V.
 - Reverse-polarity protection and fuse protection for both packs.
 - Battery holders and the power switch (one switch or two, and how the common
   ground is handled).
