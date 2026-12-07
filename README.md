@@ -7,7 +7,7 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 - PC <-> USB-serial chip (CP2102 or FT232) <-> ATmega168 (dispatcher)
 - ATmega168 is the I2C dispatcher (hardware TWI) and reads commands from its hardware UART.
 - Each ATtiny85 is an I2C node via USI, with its own address.
-- Bus: power, ground, SDA, SCL, pull-up resistors. Roughly 8 to 16 units.
+- Bus: power, ground, SDA, SCL, pull-up resistors. Up to 10 nodes.
 
 ## Power and schematics
 - Power: see [power.md](power.md). Nodes on one 3 AAA pack, servos on a separate 4 AAA pack, dispatcher from USB at 5 V, I2C pull-ups to the node rail, grounds joined, one switch per pack. All decided for the first build, none tested.
