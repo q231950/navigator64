@@ -1,6 +1,6 @@
 # LED node (ATtiny85)
 
-Status: UNTESTED. This wiring was drawn from the plan in README.md and datasheet knowledge. No hardware or emulator was available, so nothing here has been built, simulated or flashed.
+Status: UNTESTED. This wiring was drawn from the plan in README.md and datasheet knowledge. No hardware or emulator was available, so nothing here has been built, simulated or flashed. Power follows power.md (3 AAA node pack).
 
 ## What it does
 Lights an LED, off or on, as commanded by the dispatcher. A node with blank EEPROM (0xFF) or an invalid address stays silent on the bus.
@@ -10,7 +10,7 @@ Lights an LED, off or on, as commanded by the dispatcher. A node with blank EEPR
 ```
                  ATtiny85 (8-pin DIP, top view)
                        +----\/----+
-  (free, programming)  | 1      8 |---- +5V (VCC) ----+---- 100 nF ---+
+  (free, programming)  | 1      8 |---- +3AAA (VCC) ---+---- 100 nF ---+
          PB5 / RESET --|          |                   |               |
                        |          |                                   |
                   PB3  | 2      7 |---- SCL  (PB2) ---> bus SCL       |
@@ -25,12 +25,20 @@ Lights an LED, off or on, as commanded by the dispatcher. A node with blank EEPR
 
 The LED anode faces the resistor, the cathode goes to GND (pin pulled high = LED on).
 
-Bus (pull-ups fitted ONCE per bus, not per node):
+Node supply (3 AAA pack, switch in the positive line only):
 
 ```
-  +5V ---[4.7k]---+--- SDA
-  +5V ---[4.7k]---|---+--- SCL
-                  |   |
+  3 AAA pack (+) ---/ switch ---+--- +3AAA rail (3.6 to 4.5 V) ---> pin 8 (VCC)
+                                |
+  3 AAA pack (-) ---------------+--- GND (common ground) ---------> pin 4
+```
+
+Bus (pull-ups fitted ONCE per bus, not per node, to the 3 AAA rail, not 5 V):
+
+```
+  +3AAA ---[4.7k]---+--- SDA
+  +3AAA ---[4.7k]---|---+--- SCL
+                    |   |
          to every node (pin 5 = SDA, pin 7 = SCL)
 ```
 
@@ -45,13 +53,16 @@ Bus (pull-ups fitted ONCE per bus, not per node):
 | 5 | PB0 | I2C SDA (USI) |
 | 6 | PB1 | LED via series resistor |
 | 7 | PB2 | I2C SCL (USI) |
-| 8 | VCC | +5 V supply |
+| 8 | VCC | Node supply, 3 AAA pack (3.6 to 4.5 V) |
 
 ## Power notes
-- Assumption: 5 V supply and a standard LED (forward voltage about 2 V, about 10 mA). R = (5 - 2) / 0.010 = 300 ohm; use 330 ohm, giving about 9 mA. Recalculate for a different supply or LED.
+- Supply: the 3 AAA node pack, about 3.6 V (NiMH) to about 4.5 V (fresh alkaline), through the pack's own single-pole switch in the positive line. Never switch the ground line.
+- LED resistor, standard LED with forward voltage about 2 V: 330 ohm gives (3.6 - 2) / 330 = about 4.8 mA at 3.6 V and (4.5 - 2) / 330 = about 7.6 mA at 4.5 V. Fine for a standard LED, dimmer than at 5 V. The real current depends on the LED's actual forward voltage; recalculate for a different LED.
 - Keep the LED current well below the ATtiny85 pin limit (40 mA absolute maximum per pin).
 - 100 nF ceramic capacitor between pins 8 and 4, close to the chip.
-- Common ground with the bus.
+- Common ground with the bus, USB (dispatcher) and the servo pack.
+- Switch the nodes on before the servos.
+- No fuse and no reverse-polarity protection in the first build; use a polarity-marked battery holder and insert the cells carefully.
 
 ## Messages
 - Address: stored in EEPROM, set at flash time. No address byte in messages.
@@ -61,10 +72,12 @@ Bus (pull-ups fitted ONCE per bus, not per node):
 ## Parts list
 - 1x ATtiny85 (DIP-8)
 - 1x standard LED (red/green, about 2 V)
-- 1x 330 ohm resistor (for 5 V, see power notes)
+- 1x 330 ohm resistor (about 4.8 mA at 3.6 V, about 7.6 mA at 4.5 V)
 - 1x 100 nF ceramic capacitor
-- Bus pull-ups: 2x 4.7k, once per bus (not on each node)
+- 1x 3 AAA battery holder (polarity marked) with 3 cells, shared by all nodes
+- 1x single-pole switch for the 3 AAA pack, in the positive line
+- Bus pull-ups: 2x 4.7k to the 3 AAA rail, once per bus (not on each node)
 - 8-pin DIP socket, wiring/breadboard
 
 ## Untested
-No hardware or emulator was available. Pin assignment follows the ATtiny85 datasheet pin functions as recalled, not verified against the datasheet text or a build. Verify before powering.
+No hardware or emulator was available. Pin assignment follows the ATtiny85 datasheet pin functions as recalled, not verified against the datasheet text or a build. Verify before powering. The voltage levels between the node-supply pull-ups and the 5 V dispatcher are still to be checked against the datasheets (see power.md, open points).
