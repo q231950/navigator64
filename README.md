@@ -7,7 +7,11 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 - PC <-> USB-serial chip (CP2102 or FT232) <-> ATmega168 (dispatcher)
 - ATmega168 is the I2C dispatcher (hardware TWI) and reads commands from its hardware UART.
 - Each ATtiny85 is an I2C node via USI, with its own address.
-- Bus: power, ground, SDA, SCL, pull-up resistors. Roughly 8 to 16 units.
+- Bus: power, ground, SDA, SCL, pull-up resistors. Up to 10 nodes.
+
+## Power and schematics
+- Power: see [power.md](power.md). Nodes on one 3 AAA pack, servos on a separate 4 AAA pack, dispatcher from USB at 5 V, I2C pull-ups to the node rail, grounds joined, one switch per pack. All decided for the first build, none tested.
+- Schematics: see [schematics/](schematics/) for the servo, joystick and LED node wiring (untested).
 
 ## Node-to-dispatcher messages
 - Decision: polling only. The dispatcher asks each node for a short reply (a few bytes: status, value, "done moving").
@@ -45,7 +49,9 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 
 ## Open questions
 - Bus speed: 100 kHz or 400 kHz, given USI clock stretching.
-- Power budget with several servos.
+- Servo current budget: stall current of the chosen servo against what the 4 AAA pack can deliver. Needs a servo model (rest of the power setup is in power.md).
+- LED node poll reply layout (only the status byte is fixed).
+- Joystick node write commands (none defined yet).
 - Rust firmware for the ATmega168 too, or C/assembly?
 - Final purpose of the project.
 
