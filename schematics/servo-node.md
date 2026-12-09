@@ -87,7 +87,9 @@ Bus (shared by all nodes, pull-ups fitted ONCE per bus, not per node, to the 3 A
 - Address: stored in EEPROM, set at flash time. No address byte in messages.
 - Write (dispatcher to node): command byte + payload. `0x01 SET` + 1 value byte (angle 0-255).
 - Poll reply (node to dispatcher), 2 bytes: `status`, `current angle` (0-255).
-- Status byte bits: ready, busy, error.
+- Status byte bits: bit 0 READY, bit 1 BUSY (still moving), bit 2 ERROR (last write not understood, cleared by the next poll).
+- Demo addresses: servo node 1 0x20, servo node 2 0x21 (EEPROM byte 0). Firmware: `avr-attiny85-rust` (`servo_node`).
+- Pulse: Timer1, PB1 driven from its interrupts; angle 0 is 1.0 ms, angle 255 is 1.99 ms, frame 20.48 ms. The angle follows the target at most 16 per frame. 8 MHz clock required.
 
 ## Parts list
 - 1x ATtiny85 (DIP-8)

@@ -80,7 +80,9 @@ Bus (pull-ups fitted ONCE per bus, not per node, to the 3 AAA rail, not 5 V):
 - Address: stored in EEPROM, set at flash time. No address byte in messages.
 - Poll reply (node to dispatcher), 3 bytes: `status`, `X`, `Y` (each axis scaled to 8 bits).
 - Status byte bits: ready, busy, error.
-- Write commands: the plan defines none for this node type.
+- Write commands: none. Decided for the first demo: any write only sets the ERROR status bit (bit 2) until the next poll has reported it.
+- Status byte bits: bit 0 READY (set after the first conversion of both axes), bit 1 BUSY, bit 2 ERROR.
+- Address: EEPROM byte 0, demo address 0x10. Firmware: `avr-attiny85-rust` (`joystick_node`). Reading: 4 samples per axis, VCC reference, 8 MHz clock required.
 
 ## Parts list
 - 1x ATtiny85 (DIP-8)
