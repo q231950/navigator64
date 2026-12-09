@@ -1,5 +1,30 @@
 # Starfish (code name, outcome still open)
 
+## Repository layout
+
+```
+navigator64/
+├── README.md        this plan
+├── power.md         power supply decisions
+├── schematics/      wiring of the servo, joystick and LED node
+├── docs/            INSTALL-debian.md: tools for an old Debian machine
+├── dispatcher/      ATmega168 dispatcher firmware (Rust, own Cargo crate)
+└── nodes/           ATtiny85 node firmware (Rust, own Cargo crate)
+    ├── src/bin/     joystick_node.rs, servo_node.rs
+    ├── src/         lib.rs, usi_node.rs, eeprom.rs, status.rs (shared)
+    ├── eeprom/      address images (node-0x10, 0x20, 0x21)
+    └── tools/       eeprom-image.sh
+```
+
+`dispatcher/` and `nodes/` are two separate Cargo projects, not a workspace: different chip,
+target file and `.cargo/config.toml`. Run cargo and the `avrdude` commands from inside each
+directory (paths in the READMEs are relative to it). Both pin nightly-2021-01-07 in `rust-toolchain`.
+Build: `cd dispatcher && cargo build`, `cd nodes && cargo build`. See [dispatcher/README.md](dispatcher/README.md),
+[nodes/README.md](nodes/README.md) and [docs/INSTALL-debian.md](docs/INSTALL-debian.md).
+
+The old LED matrix firmware and host program (`blink64`) and the ATtiny85 blink example
+(`avr-attiny85-rust`) are separate repositories and not part of this layout.
+
 ## Idea
 One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 
@@ -12,7 +37,7 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 ## Power and schematics
 - Power: see [power.md](power.md). Nodes on one 3 AAA pack, servos on a separate 4 AAA pack, dispatcher from USB at 5 V, I2C pull-ups to the node rail, grounds joined, one switch per pack. All decided for the first build, none tested.
 - Schematics: see [schematics/](schematics/) for the servo, joystick and LED node wiring (untested).
-- Installing the tools on an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md). Firmware for the first demo (dispatcher, joystick node, servo nodes): see "Proof of concept" below.
+- Installing the tools on an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md). Firmware for the first demo (dispatcher, joystick node, servo nodes): see "Repository layout" and "Proof of concept" below.
 
 ## Node-to-dispatcher messages
 - Decision: polling only. The dispatcher asks each node for a short reply (a few bytes: status, value, "done moving").
@@ -58,22 +83,22 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 ## Notes
 - ATmega168 was the intended dispatcher.
 - Nothing here is tested; needs real hardware.
-- Existing repo avr-attiny85-rust is the natural base for node firmware (now holds the joystick and servo node).
+- The node firmware started from the avr-attiny85-rust blink example; it now lives in `nodes/` here.
 
 ## Proof of concept: joystick steers two servos (decided, built, untested)
 All components are Rust. The code builds; it has not run on hardware.
 
 - Where the code lives:
-  - Dispatcher (ATmega168): `blink64/dispatcher/`. It is next to the LED matrix `firmware/` in blink64 because it uses the same chip, toolchain pin and target file.
-  - Joystick and servo node (ATtiny85): `avr-attiny85-rust/`, binaries `joystick_node` and `servo_node`, shared code in `src/lib.rs`.
+  - Dispatcher (ATmega168): [dispatcher/](dispatcher/README.md).
+  - Joystick and servo node (ATtiny85): [nodes/](nodes/README.md), binaries `joystick_node` and `servo_node`, shared code in `nodes/src/lib.rs`.
   - Install guide for an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md).
 - Node addresses: joystick 0x10, servo node 1 (follows X) 0x20, servo node 2 (follows Y) 0x21.
-- EEPROM address format: byte 0 is the 7-bit address, valid 0x08 to 0x77. Anything else (including blank 0xFF) means silent: the node does not touch the bus and a servo node gives no pulses. Images: `avr-attiny85-rust/eeprom/node-0xNN.hex`, made with `tools/eeprom-image.sh`.
+- EEPROM address format: byte 0 is the 7-bit address, valid 0x08 to 0x77. Anything else (including blank 0xFF) means silent: the node does not touch the bus and a servo node gives no pulses. Images: `nodes/eeprom/node-0xNN.hex`, made with `nodes/tools/eeprom-image.sh`.
 - Status byte bits: bit 0 READY, bit 1 BUSY, bit 2 ERROR. ERROR means the last write was not understood and is cleared by the next poll, after it was reported once.
 - Joystick node: reply `status, X, Y`. No write commands; a write only sets ERROR. READY after the first conversion of both axes. X on PB3 (ADC3), Y on PB4 (ADC2), reference VCC, four samples per reading.
 - Servo node: write `0x01, angle`, reply `status, current angle`. Servo signal on PB1 from Timer1 (8 MHz / 64, 8 us tick, 20.48 ms frame). Angle 0 gives a 1.0 ms pulse and angle 255 gives 1.99 ms. The angle moves at most 16 per frame towards the target (about 0.33 s for the full travel); BUSY while it moves. Writes of unknown commands set ERROR.
 - Pin map: as in `schematics/` (SDA PB0, SCL PB2, servo PB1, joystick PB3 and PB4). Nothing changed.
 - Dispatcher: polls the joystick every 10 ms, smooths each axis, dead zone of 6 around the middle, sends SET only when the value moved by 2 or more, reads back the servo status after a SET. Bus 100 kHz first. Pull-ups are external (node supply), so the internal ones are off. UART to the PC 38400 baud 8N1 (57600 is 3.5 % off at 8 MHz), status lines only for now. Watchdog 500 ms because the HAL I2C has no timeout.
 - Clocks: ATmega168 and ATtiny85 both at 8 MHz internal (lfuse 0xE2). The nodes need it, at 1 MHz the USI handlers are too slow for 100 kHz.
-- Toolchain: nightly-2021-01-07 with build-std, avr-gcc as linker. Debug builds use `opt-level = "s"` because the unoptimised builds do not fit (blink on ATtiny85: RAM; existing `blink64/firmware`: flash).
+- Toolchain: nightly-2021-01-07 with build-std, avr-gcc as linker. Debug builds use `opt-level = "s"` because the unoptimised builds do not fit (nodes: RAM; dispatcher: flash).
 - Not verified: everything on hardware (USI I2C state machine, ADC, servo timing, UART, watchdog); no AVR emulator with USI and ATtiny85 Timer1 was available.

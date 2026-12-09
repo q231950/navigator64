@@ -7,13 +7,13 @@ firmware was built on a 64-bit Debian 12 machine, with the Debian 12 avr-gcc 5.4
 packages and the pinned nightly. Everything below about the old machine is
 untested, and where I am unsure it says so.
 
-The goal is: build the three firmware projects, flash them with an Atmel
+The goal is: build the firmware (dispatcher crate and nodes crate), flash them with an Atmel
 AVRISP mkII, and watch the dispatcher on a serial terminal.
 
 | What | Where | Chip |
 |------|-------|------|
-| dispatcher | `blink64/dispatcher` | ATmega168 |
-| joystick node, servo nodes | `avr-attiny85-rust` | ATtiny85 |
+| dispatcher | `dispatcher/` | ATmega168 |
+| joystick node, servo nodes | `nodes/` | ATtiny85 |
 
 ## 0. Find out what the machine is
 
@@ -60,9 +60,9 @@ now, because old certificate stores make rustup and cargo fail with TLS errors.
 
 ## 2. Rust with rustup
 
-Both firmware projects pin **nightly-2021-01-07** with the `rust-src`
-component (`rust-toolchain` file in `blink64/firmware`, `blink64/dispatcher` and
-`avr-attiny85-rust`). They also need `build-std` (`[unstable] build-std = ["core"]`
+Both firmware crates pin **nightly-2021-01-07** with the `rust-src`
+component (`rust-toolchain` file in `dispatcher/` and
+`nodes/`). They also need `build-std` (`[unstable] build-std = ["core"]`
 in `.cargo/config.toml`), which only exists on nightly, and the AVR backend of
 LLVM. The HAL revisions in the `Cargo.toml` files were written for that nightly
 and newer nightlies are likely to break them (not tried). Do not "update" the toolchain.
@@ -106,8 +106,8 @@ rustc +nightly-2021-01-07 -vV        # host: i686-unknown-linux-gnu on a 32-bit 
 ## 3. Build
 
 ```
-cd blink64/dispatcher    && cargo build
-cd avr-attiny85-rust     && cargo build
+cd dispatcher && cargo build
+cd nodes      && cargo build
 ```
 
 The first build downloads the HAL from GitHub and crates from crates.io and compiles `core`
@@ -118,9 +118,9 @@ than the `2021` edition". If you ever see that error, a `Cargo.lock` was lost.
 
 Outputs:
 
-- `blink64/dispatcher/target/avr-atmega168/debug/dispatcher.elf`
-- `avr-attiny85-rust/target/avr-attiny85/debug/joystick_node.elf`
-- `avr-attiny85-rust/target/avr-attiny85/debug/servo_node.elf`
+- `dispatcher/target/avr-atmega168/debug/dispatcher.elf`
+- `nodes/target/avr-attiny85/debug/joystick_node.elf`
+- `nodes/target/avr-attiny85/debug/servo_node.elf`
 
 ## 4. Programmer access (udev) and groups
 
@@ -172,8 +172,8 @@ picocom -b 38400 /dev/ttyUSB0         # leave with Ctrl-A Ctrl-X
 minicom -D /dev/ttyUSB0 -b 38400      # leave with Ctrl-A X; hardware flow control off
 ```
 
-The dispatcher talks 38400 baud, 8N1. Do not forget that the existing `blink64/firmware`
-uses 57600; the two are not compatible.
+The dispatcher talks 38400 baud, 8N1. Do not forget that the separate LED matrix firmware
+(`firmware/` in the blink64 repository) uses 57600; the two are not compatible.
 
 ## 6. Flashing the whole demo
 
@@ -181,12 +181,12 @@ Short version, details are in the README of each project.
 
 ```
 # dispatcher (ATmega168)
-cd blink64/dispatcher
+cd dispatcher
 avrdude -p m168 -c avrispmkII -U lfuse:w:0xe2:m
 avrdude -p m168 -c avrispmkII -U flash:w:target/avr-atmega168/debug/dispatcher.elf
 
 # each ATtiny85, one chip at a time; set 8 MHz once
-cd avr-attiny85-rust
+cd nodes
 avrdude -p t85 -c avrispmkII -U lfuse:w:0xe2:m
 avrdude -p t85 -c avrispmkII -U flash:w:target/avr-attiny85/debug/joystick_node.elf
 avrdude -p t85 -c avrispmkII -U eeprom:w:eeprom/node-0x10.hex:i   # joystick
@@ -197,7 +197,7 @@ avrdude -p t85 -c avrispmkII -U eeprom:w:eeprom/node-0x20.hex:i   # servo node 1
 ```
 
 Flash first, EEPROM after: flashing erases the chip including the EEPROM unless the EESAVE fuse
-is set (see the README of avr-attiny85-rust).
+is set (see the README of `nodes/`).
 
 If avrdude does not accept the ELF (older versions, or built without libelf), make a hex file:
 `avr-objcopy -O ihex -R .eeprom <file>.elf <file>.hex` and use `-U flash:w:<file>.hex:i`.
@@ -215,7 +215,7 @@ The old machine only needs `avrdude` (and a terminal) to flash. The compiler can
    avr-objcopy -O ihex -R .eeprom target/avr-attiny85/debug/joystick_node.elf joystick_node.hex
    ```
 
-   Copy the `.hex` files and `avr-attiny85-rust/eeprom/*.hex` to the old machine (USB stick, scp) and flash with
+   Copy the `.hex` files and `nodes/eeprom/*.hex` to the old machine (USB stick, scp) and flash with
    `-U flash:w:servo_node.hex:i`. The old machine then needs only `avrdude`, the udev rule and a terminal
    (sections 1, 4, 5, with just `avrdude picocom` installed). The hex files are independent of the host.
 2. **Cross-checking what you built.** Compare `avr-size` and the checksum (`sha256sum`) of the hex files from two machines,
@@ -236,7 +236,7 @@ The old machine only needs `avrdude` (and a terminal) to flash. The compiler can
 
 - `avr-gcc --version` and `avrdude -v` run.
 - `rustc +nightly-2021-01-07 -vV` runs.
-- `cargo build` in `blink64/dispatcher` and `avr-attiny85-rust` finishes.
+- `cargo build` in `dispatcher/` and `nodes/` finishes.
 - `avrdude -c avrispmkII -p t85 -v` reads a signature from a chip on the programmer.
 - `picocom -b 38400 /dev/ttyUSB0` shows `starfish dispatcher up` after a reset of the dispatcher.
 
