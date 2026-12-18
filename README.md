@@ -29,13 +29,13 @@ The old LED matrix firmware and host program (`blink64`) and the ATtiny85 blink 
 One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 
 ## Architecture (first outline)
-- PC <-> USB-serial chip (CP2102 or FT232) <-> ATmega168 (dispatcher)
+- PC <-> USB-serial chip (CP2102 or FT232, 3.3 V logic, data only, no power) <-> ATmega168 (dispatcher, battery powered from the node pack)
 - ATmega168 is the I2C dispatcher (hardware TWI) and reads commands from its hardware UART.
 - Each ATtiny85 is an I2C node via USI, with its own address.
 - Bus: power, ground, SDA, SCL, pull-up resistors. Up to 10 nodes.
 
 ## Power and schematics
-- Power: see [power.md](power.md). Nodes on one 3 AAA pack, servos on a separate 4 AAA pack, dispatcher from USB at 5 V, I2C pull-ups to the node rail, grounds joined, one switch per pack. All decided for the first build, none tested.
+- Power: see [power.md](power.md). The whole system runs from batteries and does not depend on USB power. Nodes and the dispatcher on one 3-cell node pack (3 AA recommended), servos on a separate 4-cell pack (4 AA recommended), I2C pull-ups to the node rail, pack grounds joined, one switch per pack. USB is only an optional serial data link (3.3 V adapter, ground only joined, no power connected). Battery holder shopping list and micro-servo current budget are in power.md. All decided for the first build, none tested.
 - Schematics: see [schematics/](schematics/) for the servo, joystick and LED node wiring (untested).
 - Installing the tools on an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md). Firmware for the first demo (dispatcher, joystick node, servo nodes): see "Repository layout" and "Proof of concept" below.
 
@@ -75,7 +75,7 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 
 ## Open questions
 - Bus speed: 100 kHz or 400 kHz, given USI clock stretching.
-- Servo current budget: stall current of the chosen servo against what the 4 AAA pack can deliver. Needs a servo model (rest of the power setup is in power.md).
+- Servo current budget: micro-servo (SG90 class) budget is assumed in power.md (about 200 to 500 mA for two moving, about 1.2 to 1.5 A both stalled); real stall current still to be measured. Nothing is measured.
 - LED node poll reply layout (only the status byte is fixed).
 - Rust firmware for the ATmega168 too, or C/assembly? (Decided for the first demo: Rust, see below.)
 - Final purpose of the project.

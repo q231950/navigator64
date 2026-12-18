@@ -23,11 +23,11 @@ Every 10 ms:
 The watchdog (500 ms) resets the chip if the bus hangs: the HAL's I2C has no timeout.
 
 The I2C pull-ups are external and go to the node supply, so the internal pull-ups of the
-ATmega168 are not enabled (see ../power.md). Bus speed 100 kHz.
+ATmega168 are not enabled (see ../power.md). The dispatcher and the pull-ups share the node supply. Bus speed 100 kHz.
 
 ## UART to the PC
 
-PD1 (TX) and PD0 (RX) go to the USB-serial chip. 38400 baud, 8N1 (57600 is 3.5 % off at 8 MHz,
+PD1 (TX) and PD0 (RX) go to the USB-serial adapter (3.3 V logic, ground only joined, no power from it; level handling in ../power.md). The link is optional: the dispatcher is battery powered and runs with the cable unplugged. 38400 baud, 8N1 (57600 is 3.5 % off at 8 MHz,
 38400 is 0.2 % off). RX is not used yet. Example output:
 
 ```
@@ -95,5 +95,4 @@ The ATmega168 signature is 0x1E9406; an ATmega168P (0x1E940B) needs `-p m168p`.
 - The smoothing, dead zone and send-only-when-moved logic was run on a PC (copied into a
   stand-alone program): with a noisy stick at rest it sends only the first value, a move to
   250 gives a short series of steps ending at 249.
-- Voltage levels: the dispatcher runs at 5 V, the bus pull-ups are at the node supply (3.6 to 4.5 V).
-  That is an open point in power.md.
+- Voltage levels: the dispatcher runs from the node pack (about 3.6 to 4.8 V), the same rail as the nodes and the bus pull-ups, not from USB. The serial link to a 3.3 V USB-serial adapter needs level handling (see ../power.md); the system runs with the USB cable unplugged. Unverified on hardware.

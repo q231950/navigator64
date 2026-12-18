@@ -154,8 +154,8 @@ fn main() -> ! {
         38400_u32.into_baudrate::<MHz8>(),
     );
 
-    // The pull-ups are fitted once per bus and go to the node supply, not to
-    // the 5 V of the dispatcher, so the internal pull-ups stay off.
+    // The pull-ups are fitted once per bus and go to the node supply, which
+    // the dispatcher shares, so the internal pull-ups stay off.
     let mut i2c = I2cMaster::<MHz8, _>::new_with_external_pullup(
         dp.TWI,
         port_c.pc4.into_floating_input(&mut port_c.ddr),

@@ -161,6 +161,11 @@ yet; the ISP pins of the ATtiny85 are PB0 (MOSI, also SDA), PB1 (MISO), PB2 (SCK
 PB5 (RESET). Disconnect the bus or at least the pull-ups while programming if the bus gets in
 the way.
 
+Power while programming: the target runs from its own battery pack (see `power.md`); the
+system is not powered from USB. Only one source may drive a supply rail, so check whether the
+programmer also supplies the target voltage before connecting its VCC pin to a battery rail.
+Not checked here.
+
 ## 5. Serial terminal for the dispatcher
 
 The USB-serial chip (CP2102 or FT232) shows up as `/dev/ttyUSB0` (the kernel modules
