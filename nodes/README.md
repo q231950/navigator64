@@ -17,7 +17,8 @@ Shared code is in `src/lib.rs`
 checked. See "Not verified" at the end.
 
 Installing the tools (rustup, avr-gcc, avrdude, udev rules) on an old Debian
-machine: [../docs/INSTALL-debian.md](../docs/INSTALL-debian.md).
+machine: [../docs/INSTALL-debian.md](../docs/INSTALL-debian.md). On macOS:
+[../docs/INSTALL-macos.md](../docs/INSTALL-macos.md) (untested).
 
 ## Build
 

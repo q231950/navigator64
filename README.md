@@ -8,6 +8,8 @@ navigator64/
 ├── power.md         power supply decisions
 ├── schematics/      wiring of the dispatcher, servo, joystick and LED node
 ├── docs/            INSTALL-debian.md: tools for an old Debian machine
+│                    INSTALL-macos.md: tools and build on macOS (untested)
+├── tools/           macos-linker.sh: host linker wrapper for macOS
 ├── dispatcher/      ATmega168 dispatcher firmware (Rust, own Cargo crate)
 └── nodes/           ATtiny85 node firmware (Rust, own Cargo crate)
     ├── src/bin/     joystick_node.rs, servo_node.rs
@@ -20,7 +22,8 @@ navigator64/
 target file and `.cargo/config.toml`. Run cargo and the `avrdude` commands from inside each
 directory (paths in the READMEs are relative to it). Both pin nightly-2021-01-07 in `rust-toolchain`.
 Build: `cd dispatcher && cargo build`, `cd nodes && cargo build`. See [dispatcher/README.md](dispatcher/README.md),
-[nodes/README.md](nodes/README.md) and [docs/INSTALL-debian.md](docs/INSTALL-debian.md).
+[nodes/README.md](nodes/README.md), [docs/INSTALL-debian.md](docs/INSTALL-debian.md) and, on a Mac,
+[docs/INSTALL-macos.md](docs/INSTALL-macos.md).
 
 The old LED matrix firmware and host program (`blink64`) and the ATtiny85 blink example
 (`avr-attiny85-rust`) are separate repositories and not part of this layout.
@@ -37,7 +40,7 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 ## Power and schematics
 - Power: see [power.md](power.md). The whole system runs from batteries and does not depend on USB power. Nodes and the dispatcher on one 3-cell node pack (3 AA recommended), servos on a separate 4-cell pack (4 AA recommended), I2C pull-ups to the node rail, pack grounds joined, one switch per pack. USB is only an optional serial data link (3.3 V adapter, ground only joined, no power connected). Battery holder shopping list and micro-servo current budget are in power.md. All decided for the first build, none tested.
 - Schematics: see [schematics/](schematics/) for the dispatcher ([dispatcher.md](schematics/dispatcher.md)), servo, joystick and LED node wiring (untested).
-- Installing the tools on an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md). Firmware for the first demo (dispatcher, joystick node, servo nodes): see "Repository layout" and "Proof of concept" below.
+- Installing the tools on an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md); on macOS: [docs/INSTALL-macos.md](docs/INSTALL-macos.md) (untested, needs a host linker workaround with Xcode 15 and later). Firmware for the first demo (dispatcher, joystick node, servo nodes): see "Repository layout" and "Proof of concept" below.
 
 ## Node-to-dispatcher messages
 - Decision: polling only. The dispatcher asks each node for a short reply (a few bytes: status, value, "done moving").
@@ -92,6 +95,7 @@ All components are Rust. The code builds; it has not run on hardware.
   - Dispatcher (ATmega168): [dispatcher/](dispatcher/README.md).
   - Joystick and servo node (ATtiny85): [nodes/](nodes/README.md), binaries `joystick_node` and `servo_node`, shared code in `nodes/src/lib.rs`.
   - Install guide for an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md).
+  - Install and build guide for macOS (untested): [docs/INSTALL-macos.md](docs/INSTALL-macos.md).
 - Node addresses: joystick 0x10, servo node 1 (follows X) 0x20, servo node 2 (follows Y) 0x21.
 - EEPROM address format: byte 0 is the 7-bit address, valid 0x08 to 0x77. Anything else (including blank 0xFF) means silent: the node does not touch the bus and a servo node gives no pulses. Images: `nodes/eeprom/node-0xNN.hex`, made with `nodes/tools/eeprom-image.sh`.
 - Status byte bits: bit 0 READY, bit 1 BUSY, bit 2 ERROR. ERROR means the last write was not understood and is cleared by the next poll, after it was reported once.
