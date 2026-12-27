@@ -46,7 +46,8 @@ Addresses are printed in decimal (16 = 0x10, 32 = 0x20, 33 = 0x21). Read it with
 
 Toolchain: `rust-toolchain` pins nightly-2021-01-07 with `rust-src` (rustup installs it on the
 first build); you need avr-gcc and avr-libc. See
-[../docs/INSTALL-debian.md](../docs/INSTALL-debian.md).
+[../docs/INSTALL-debian.md](../docs/INSTALL-debian.md), or on macOS
+[../docs/INSTALL-macos.md](../docs/INSTALL-macos.md) (untested).
 
 ```
 cargo build
