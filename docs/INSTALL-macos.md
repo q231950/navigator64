@@ -1,10 +1,12 @@
 # Installing the tools and building the firmware on macOS
 
 Status: **untested on macOS.** This guide was written on a Linux machine, where
-none of it can be run. It is based on one report from an Apple Silicon Mac
-(the linker error in section 3) and on how cargo, rustup and Homebrew are
+none of it can be run. It is based on reports from an Apple Silicon Mac
+(the linker errors in section 3) and on how cargo, rustup and Homebrew are
 documented to behave. No macOS, Xcode, Homebrew or avr-gcc version was checked
-here; where I am unsure it says so. If you follow it, please note what worked.
+here; where I am unsure it says so. The linker wrapper in section 3 was only
+tested on Linux with a stand-in `cc`; the real link with Apple's `ld` has not
+been run. If you follow it, please note what worked.
 
 The goal is the same as in [INSTALL-debian.md](INSTALL-debian.md): build the
 firmware (dispatcher crate and nodes crate) into `.elf` files, flash them with an
@@ -84,47 +86,94 @@ error: could not compile `proc-macro-hack`
 ```
 
 Cause: Apple's new linker (ld-prime, the default since Xcode 15) rejects the
-`lib.rmeta` member in the rlibs of this old nightly. Only **host** artifacts are
-affected (proc-macros such as `paste` and `proc-macro-hack`, build scripts), because
-they are linked by the Mac's `ld`. The AVR firmware itself is linked by `avr-gcc`
-and is not affected.
+`lib.rmeta` member in the rlibs of this old nightly. An rlib is an `ar` archive
+holding the crate's object files plus `lib.rmeta`, the crate metadata that rustc
+reads; the linker does not need it. Only **host** artifacts are affected
+(proc-macros such as `paste` and `proc-macro-hack`, build scripts), because they
+are linked by the Mac's `ld`. The AVR firmware itself is linked by `avr-gcc` and
+is not affected.
 
-`RUSTFLAGS="-C link-arg=-Wl,-ld_classic"` does **not** help: with a `--target` or
-`build.target` set (both crates set one in `.cargo/config.toml`), cargo does not
-pass `RUSTFLAGS` to host artifacts. The per-target linker setting
-(`CARGO_TARGET_<HOST>_LINKER`) is used for host artifacts, so that is the way in.
+Switching back to Apple's classic linker (`-Wl,-ld_classic`) is not an option any
+more: on the Mac this was reported from, Xcode answers
+`ld: warning: -ld_classic is no longer supported and will be ignored` and then
+fails with the same `lib.rmeta` errors.
+
+`RUSTFLAGS` does not help either: with a `--target` or `build.target` set (both
+crates set one in `.cargo/config.toml`), cargo does not pass `RUSTFLAGS` to host
+artifacts. The per-target linker setting (`CARGO_TARGET_<HOST>_LINKER`) is used
+for host artifacts, so that is the way in.
 
 ### The fix
 
-[tools/macos-linker.sh](../tools/macos-linker.sh) is a two-line wrapper that runs
-`cc -Wl,-ld_classic "$@"`, i.e. the host link with Apple's classic linker. Point
-cargo at it with an absolute path. From the top of the repository:
+[tools/macos-linker.sh](../tools/macos-linker.sh) is a small wrapper around `cc`
+that cargo uses as the host linker. For each `.rlib` on the link command line
+(the toolchain's rlibs under `~/.rustup/toolchains/.../lib/rustlib/.../lib/` and
+the host dependencies under `target/debug/deps/`) it:
+
+1. copies the rlib into a temporary directory,
+2. deletes the `lib.rmeta` member from the copy (`ar -d`) and rebuilds the copy's
+   symbol table (`ranlib`),
+3. passes the copy instead of the original.
+
+rlibs without a `lib.rmeta` member are copied unchanged. The originals are never
+modified, because rustc still needs their metadata. All other arguments go to
+`cc` unchanged. The temporary directory is removed when the link is done, and the
+wrapper exits with `cc`'s exit code. It runs with the `/bin/bash` 3.2 that comes
+with macOS and handles paths with spaces.
+
+If the command line is too long, rustc passes the linker arguments in a response
+file (`@.../linker-arguments`). The wrapper rewrites that file the same way (into
+its temporary directory, leaving rustc's file alone). Not handled: an rlib path
+inside another argument (such as `-Wl,-force_load,/path/libfoo.rlib`) and response
+files inside response files; both are passed through as they are. I don't expect
+rustc to produce either for this build, but I could not check that.
+
+Point cargo at the wrapper with an **absolute** path. Run these lines **from the
+top of the repository** (the directory that contains `tools/`, `dispatcher/` and
+`nodes/`), not from inside `dispatcher/` or `nodes/`:
 
 ```
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$PWD/tools/macos-linker.sh"   # Apple Silicon
 export CARGO_TARGET_X86_64_APPLE_DARWIN_LINKER="$PWD/tools/macos-linker.sh"    # Intel Mac
 ```
 
+`$PWD` is the directory you are in. Run from inside `dispatcher/`, the line points
+at `dispatcher/tools/macos-linker.sh`, which does not exist, and the build fails.
+This happened on the first try on the Mac. Check it with:
+
+```
+ls -l "$CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER"    # must list the script, with x bits
+```
+
 Setting both does no harm; only the one matching `rustc -vV` (host line) is used.
-To keep it, put the lines with the full path of your checkout into `~/.zshrc`.
+To keep it, put the lines with the full path of your checkout into `~/.zshrc`,
+for example `export CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER="$HOME/src/navigator64/tools/macos-linker.sh"`.
 The script must stay executable (`chmod +x tools/macos-linker.sh` if a copy lost
 the bit).
 
-Not checked: whether Intel Macs with Xcode 15+ hit the same error (the report was from
-Apple Silicon only; the wrapper should be harmless there either way).
+Not checked: whether ld-prime accepts the stripped rlibs (it should, since they then
+only hold Mach-O object files, but this has not been run on a Mac yet), and whether
+Intel Macs with Xcode 15+ hit the same error (the report was from Apple Silicon
+only; the wrapper should be harmless there either way).
 
 ### Troubleshooting
 
-- **Still `archive member 'lib.rmeta' not a mach-o file`:** the variable is not set in
-  this shell, the path is relative or wrong, or the host triple does not match.
+- **Still `archive member 'lib.rmeta' not a mach-o file`:** the wrapper is not being
+  used. The variable is not set in this shell, the path is relative or wrong (see the
+  `dispatcher/tools/` pitfall above), or the host triple does not match.
   `echo $CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER` and `rustc -vV` (inside
-  `dispatcher/`, so the pinned nightly answers) tell.
-- **"could not compile paste" or "could not compile proc-macro-hack":** look further up in the output;
-  if the `lib.rmeta` line is there, it is the problem above.
-- **An error about the option `-ld_classic` itself** (unknown or removed option): Apple
-  marked the classic linker as deprecated in Xcode 15, and a later Xcode may no longer
-  ship it. I could not check which Xcode versions still have it. Then the wrapper cannot
-  help; the fallbacks are:
+  `dispatcher/`, so the pinned nightly answers) tell. If the paths in the error point
+  into a `macos-linker.*` temporary directory, the wrapper was used but did not remove
+  the member; please report the full error.
+- **`macos-linker.sh: could not remove lib.rmeta from a copy of ...`:** `ar`, `ranlib`
+  or the copy failed for that rlib; the lines just before it say why. `which ar ranlib`
+  should point into `/usr/bin` or the Xcode toolchain, not to a GNU binutils from
+  Homebrew.
+- **"could not compile paste" or "could not compile proc-macro-hack":** look further up in
+  the output; if the `lib.rmeta` line is there, it is the problem above.
+- **A different linker error after the wrapper** (for example about another archive
+  member, or about undefined symbols): ld-prime may reject more in these old rlibs than
+  `lib.rmeta`. Then the wrapper is not enough, and the fallbacks are:
   1. **Build in a Linux container**, e.g. Docker with a Debian image: install the
      packages and rustup as in [INSTALL-debian.md](INSTALL-debian.md) sections 1 to 3
      inside the container, build there, and flash the resulting `.elf` (or `.hex`)
@@ -135,8 +184,6 @@ Apple Silicon only; the wrapper should be harmless there either way).
      so `rust-toolchain`, the HAL revisions in `Cargo.toml`, the `Cargo.lock` files and
      possibly the code have to move together. That is a separate piece of work, not a
      quick fix.
-- **A warning that `-ld_classic` is deprecated** is expected and harmless as long as
-  the build finishes.
 
 ## 4. Build
 
