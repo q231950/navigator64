@@ -1,0 +1,33 @@
+[package]
+name = "avr-attiny85"
+version = "0.1.0"
+authors = ["Martin Kim Dung-Pham <martinkim.pham@gmail.com>"]
+edition = "2018"
+
+[features] 
+default = ["rt"] 
+rt = ["attiny85-hal/rt"]
+
+[dependencies]
+panic-halt = "0.2.0"
+
+[dependencies.attiny85-hal]
+git = "https://github.com/Rahix/avr-hal"
+rev = "d17a441a667dd65e5a9be75b0e71d1beadf93e84"
+
+[dependencies.avr-device]
+version = "0.2.3"
+features = ["attiny85"]
+
+# The unoptimised debug build does not fit the 512 bytes of RAM
+# (checked with nightly-2021-01-07 and avr-gcc 5.4), so optimise for size
+# in both profiles.
+[profile.dev]
+panic = "abort"
+lto = true
+opt-level = "s"
+
+[profile.release]
+panic = "abort"
+lto = true
+opt-level = "s"
