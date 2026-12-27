@@ -6,7 +6,7 @@
 navigator64/
 ├── README.md        this plan
 ├── power.md         power supply decisions
-├── schematics/      wiring of the servo, joystick and LED node
+├── schematics/      wiring of the dispatcher, servo, joystick and LED node
 ├── docs/            INSTALL-debian.md: tools for an old Debian machine
 ├── dispatcher/      ATmega168 dispatcher firmware (Rust, own Cargo crate)
 └── nodes/           ATtiny85 node firmware (Rust, own Cargo crate)
@@ -36,7 +36,7 @@ One USB connection to a PC controls several ATtiny85 units through a dispatcher.
 
 ## Power and schematics
 - Power: see [power.md](power.md). The whole system runs from batteries and does not depend on USB power. Nodes and the dispatcher on one 3-cell node pack (3 AA recommended), servos on a separate 4-cell pack (4 AA recommended), I2C pull-ups to the node rail, pack grounds joined, one switch per pack. USB is only an optional serial data link (3.3 V adapter, ground only joined, no power connected). Battery holder shopping list and micro-servo current budget are in power.md. All decided for the first build, none tested.
-- Schematics: see [schematics/](schematics/) for the servo, joystick and LED node wiring (untested).
+- Schematics: see [schematics/](schematics/) for the dispatcher ([dispatcher.md](schematics/dispatcher.md)), servo, joystick and LED node wiring (untested).
 - Installing the tools on an old Debian machine: [docs/INSTALL-debian.md](docs/INSTALL-debian.md). Firmware for the first demo (dispatcher, joystick node, servo nodes): see "Repository layout" and "Proof of concept" below.
 
 ## Node-to-dispatcher messages

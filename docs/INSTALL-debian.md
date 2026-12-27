@@ -156,8 +156,8 @@ avrdude -c avrispmkII -p m168 -v     # ATmega168,  signature 0x1e9406
 wrong chip, not a software problem.
 
 The programmer's 6-pin or 10-pin ISP header must be wired to MISO, MOSI, SCK, RESET, VCC
-and GND of the target. The nodes' schematics in `schematics/` do not show that header
-yet; the ISP pins of the ATtiny85 are PB0 (MOSI, also SDA), PB1 (MISO), PB2 (SCK, also SCL),
+and GND of the target. The dispatcher's schematic (`schematics/dispatcher.md`) shows that header; the nodes' schematics do not.
+The ISP pins of the ATtiny85 are PB0 (MOSI, also SDA), PB1 (MISO), PB2 (SCK, also SCL),
 PB5 (RESET). Disconnect the bus or at least the pull-ups while programming if the bus gets in
 the way.
 
