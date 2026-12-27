@@ -9,6 +9,7 @@ navigator64/
 ├── schematics/      wiring of the dispatcher, servo, joystick and LED node
 ├── docs/            INSTALL-debian.md: tools for an old Debian machine
 │                    INSTALL-macos.md: tools and build on macOS (untested)
+│                    FLASHING.md: flashing the ATmega168 and the ATtiny85s (untested)
 ├── tools/           macos-linker.sh: host linker wrapper for macOS
 ├── dispatcher/      ATmega168 dispatcher firmware (Rust, own Cargo crate)
 └── nodes/           ATtiny85 node firmware (Rust, own Cargo crate)
@@ -24,6 +25,8 @@ directory (paths in the READMEs are relative to it). Both pin nightly-2021-01-07
 Build: `cd dispatcher && cargo build`, `cd nodes && cargo build`. See [dispatcher/README.md](dispatcher/README.md),
 [nodes/README.md](nodes/README.md), [docs/INSTALL-debian.md](docs/INSTALL-debian.md) and, on a Mac,
 [docs/INSTALL-macos.md](docs/INSTALL-macos.md).
+Flashing (programmer wiring, power, fuses, firmware, node addresses, troubleshooting):
+[docs/FLASHING.md](docs/FLASHING.md).
 
 The old LED matrix firmware and host program (`blink64`) and the ATtiny85 blink example
 (`avr-attiny85-rust`) are separate repositories and not part of this layout.
