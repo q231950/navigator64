@@ -1,6 +1,6 @@
 # Flashing the microcontrollers
 
-Status: **untested on hardware.** This guide collects the flashing steps from
+Status: **mostly untested on hardware.** This guide collects the flashing steps from
 [dispatcher/README.md](../dispatcher/README.md), [nodes/README.md](../nodes/README.md),
 [INSTALL-debian.md](INSTALL-debian.md), [INSTALL-macos.md](INSTALL-macos.md),
 [power.md](../power.md) and the [schematics](../schematics/) in one place. No chip
@@ -8,6 +8,10 @@ was connected and nothing was flashed when it was written. The avrdude commands
 are the ones the READMEs already use; what goes beyond them is general avrdude and
 AVR knowledge, and where I am unsure it says so. If you follow it, please note what
 worked.
+
+Since then the dispatcher has been flashed once from a Mac with an AVRISP mkII: the
+plain flash command failed verification, the one with `-B 32 -e` in section 7
+worked (see section 10, "Verification mismatch").
 
 | What | Where | Chip | avrdude part | Signature | Firmware |
 |------|-------|------|--------------|-----------|----------|
@@ -141,14 +145,17 @@ A new chip should show the low fuse 0x62 (internal 8 MHz with CKDIV8 programmed,
 0xDF for the ATtiny85 is also what nodes/README.md assumes). Note the values down.
 
 A chip still at 1 MHz needs an ISP clock below a quarter of its CPU clock, so below
-250 kHz. If the first contact fails (section 10), slow the programmer down with `-B`
-(bit clock period in microseconds), for example:
+250 kHz. Slow the programmer down with `-B` (bit clock period in microseconds):
 
 ```
-avrdude -c avrispmkII -p t85 -B 8 -v     # about 125 kHz
+avrdude -c avrispmkII -p t85 -B 32 -v    # about 31 kHz
 ```
 
-Once the chip runs at 8 MHz, the `-B` is normally not needed any more.
+`-B 8` (about 125 kHz) is in theory fast enough for 1 MHz, but on the dispatcher it
+was not: reading worked, writing the flash did not (section 10). `-B 32` is slow
+enough to be safe and still takes only a short time for these small images, so this
+guide uses it for writing too. Once the chip runs at 8 MHz, the `-B` is normally not
+needed any more, but it does no harm.
 
 ## 5. Build the firmware
 
@@ -210,21 +217,29 @@ the chip runs at 8 MHz.
 The dispatcher, from `dispatcher/`:
 
 ```
-avrdude -c avrispmkII -p m168 -U flash:w:target/avr-atmega168/debug/dispatcher.elf
+avrdude -c avrispmkII -p m168 -B 32 -e -U flash:w:target/avr-atmega168/debug/dispatcher.elf
 ```
 
-Each node, one chip at a time, from `nodes/`:
+- `-B 32` slows the ISP clock to about 31 kHz, so a chip still on the factory 1 MHz
+  clock (fuses not yet set, section 6) programs reliably. Without it the dispatcher
+  was erased but most flash pages were never written (section 10).
+- `-e` does an explicit chip erase before the write.
+
+This is the command that worked on the dispatcher. Each node, one chip at a time,
+from `nodes/`, the same way:
 
 ```
-avrdude -c avrispmkII -p t85 -U flash:w:target/avr-attiny85/debug/joystick_node.elf   # joystick node
-avrdude -c avrispmkII -p t85 -U flash:w:target/avr-attiny85/debug/servo_node.elf      # servo nodes 1 and 2
+avrdude -c avrispmkII -p t85 -B 32 -e -U flash:w:target/avr-attiny85/debug/joystick_node.elf   # joystick node
+avrdude -c avrispmkII -p t85 -B 32 -e -U flash:w:target/avr-attiny85/debug/servo_node.elf      # servo nodes 1 and 2
 ```
+
+(The node commands have not been run yet.)
 
 Servo nodes 1 and 2 get the same `servo_node.elf`; only the EEPROM differs
 (section 8).
 
-`-U flash:w:...` **erases the whole chip first, EEPROM included** (unless EESAVE is
-set, section 6). So: flash first, write the address after it.
+The chip erase (`-e`, which avrdude also does by default before writing the flash)
+**clears the whole chip, EEPROM included** (unless EESAVE is set, section 6). So: flash first, write the address after it.
 
 ## 8. Write the node address (ATtiny85 only)
 
@@ -261,8 +276,8 @@ the three node chips look the same.
 - To compare by hand later (no write):
 
   ```
-  avrdude -c avrispmkII -p m168 -U flash:v:target/avr-atmega168/debug/dispatcher.elf
-  avrdude -c avrispmkII -p t85  -U flash:v:target/avr-attiny85/debug/servo_node.elf
+  avrdude -c avrispmkII -p m168 -B 32 -U flash:v:target/avr-atmega168/debug/dispatcher.elf
+  avrdude -c avrispmkII -p t85  -B 32 -U flash:v:target/avr-attiny85/debug/servo_node.elf
   ```
 
 - Fuses: `avrdude -c avrispmkII -p t85 -U lfuse:r:-:h` should print 0xe2 (same with
@@ -336,13 +351,43 @@ avrdude talks to the programmer but not to the chip. In order:
 3. Wiring: MOSI, MISO, SCK, RESET to the right chip pins (section 2 table), common
    ground.
 4. ATtiny85 nodes: the bus or the servo still on PB0, PB1, PB2 (section 2).
-5. ISP clock too fast for a chip at 1 MHz: add `-B 8` (section 4).
+5. ISP clock too fast for a chip at 1 MHz: add `-B 32` (section 4).
 6. A chip whose fuses were set wrongly (RSTDISBL, SPIEN, or an external clock
    selected) no longer answers over ISP; it then needs a high-voltage programmer.
    This repo never sets those fuses.
 
 Do not use `-F` to get past this: it only skips the signature check and does not make
 the connection work.
+
+### Verification mismatch: device reads `0xff`, bits "set on device"
+
+Seen on the dispatcher (ATmega168, factory 1 MHz clock) from a Mac with an AVRISP
+mkII, using the flash command without `-B` and `-e`. The write reported 100 %, then:
+
+```
+device 0xff != input 0x11 at addr 0x0134 ...
+2748 bytes do not match caused by 12821 bit errors of which 12821 set and 0 cleared on device
+Error: flash verification mismatch
+```
+
+All differing bits are "set" on the device and the device reads `0xff`: the chip was
+erased, but most pages were never written. Likely cause: the ISP clock was too fast
+for a chip still at 1 MHz (and/or the supply sagged while writing).
+
+Fix:
+
+1. Check that the node pack is switched on and fresh (the AVRISP mkII does not power
+   the target, section 3).
+2. Flash again with a slow ISP clock and an explicit chip erase (section 7):
+
+   ```
+   avrdude -c avrispmkII -p m168 -B 32 -e -U flash:w:target/avr-atmega168/debug/dispatcher.elf
+   ```
+
+   For a node use `-p t85` and its `.elf`, then write its address again (section 8).
+
+This worked on the dispatcher. Do not use `-V` to hide the error: the flash really
+is mostly empty.
 
 ### Wrong signature
 
@@ -353,7 +398,7 @@ the connection work.
 - `0x1e930b` with `-p m168`, or `0x1e9406` with `-p t85`: the wrong chip is on the
   cable, or the wrong `-p`.
 - A signature that changes from one try to the next: loose contact or the ISP clock is
-  too fast.
+  too fast (`-B 32`).
 
 ### Linux: no permission for the USB programmer
 
@@ -378,9 +423,10 @@ command to skip the erase.
 
 ## Not verified
 
-- Nothing in this guide was run against a chip: no AVRISP mkII, ATmega168 or ATtiny85
-  was connected. The commands are the ones in the READMEs, which were also not run on
-  hardware.
+- When written, nothing in this guide was run against a chip. Since then only the
+  dispatcher flash command with `-B 32 -e` (section 7) has been run, on an ATmega168
+  from a Mac with an AVRISP mkII. The other commands, including the node ones, are
+  still unrun.
 - The ISP header layout, the chip pin numbers, the default fuse values and the mkII
   status LED colours are from memory of the datasheets and Atmel's documentation.
 - That the AVRISP mkII senses and does not supply target voltage is its documented
